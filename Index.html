@@ -1,0 +1,119 @@
+<!DOCTYPE html>
+<html lang="es">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Biblioteca - Login y Catálogo</title>
+    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;600&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="/css/style.css">
+</head>
+
+<body>
+    <!-- Página de Inicio de Sesión -->
+    <h1>Sistema de Biblioteca 📚 </h1>
+    <div class="seccion" id="loginSeccion" style="display: block;">
+        <h2>Iniciar Sesión 🔐</h2>
+        <input type="text" id="usuario" placeholder="Usuario">
+        <input type="password" id="clave" placeholder="Contraseña">
+        <button onclick="iniciarSesion()">Ingresar</button>
+        <p id="mensajeLogin" style="color: red;"></p>
+    </div>
+
+    <!-- Catálogo de Libros -->
+    <div class="seccion" id="catalogoSeccion" style="display: none;">
+        <div class="header-catalogo">
+            <h2>Catálogo de Libros 📙</h2>
+            <p> Rol: <span id="rolUsuario" style="color: blue;"></span></p>
+            <p> Nombre: <span id="nombreUsuario" style="color: blue;"></span></p>
+
+        </div>
+    
+    <input type="text" id="busqueda" placeholder="🔍 Buscar por titulo, autor, genero.." oninput="buscarLibros()">
+    <table>
+        <thead>
+            <tr>
+                <th>Título</th>
+                <th>Autor</th>
+                <th>Género</th>
+                <th>Año</th>
+                <th>Disponibilidad</th>
+
+            </tr>
+        </thead>
+        <tbody id="tablaLibros"></tbody>
+    </table>
+    <button class="btn-cerrar" onclick="cerrarSesion()">Cerrar Sesión</button>
+</div>
+    <script>
+        //usuarios ficticios
+        const usuarios = [
+            { usuario: 'admin', clave: 'admin123', rol: 'Administrador' },
+            { usuario: 'Juanjosex1313', clave: '123456', rol: 'Usuario' }
+        ];
+        
+        //libros ficticios
+        const libros = [
+            { titulo: 'Cien Años de Soledad', autor: 'Gabriel García Márquez', genero: 'Realismo Mágico', anio: 1967, disponible: true },
+            { titulo: 'Don Quijote de la Mancha', autor: 'Miguel de Cervantes', genero: 'Novela', anio: 1605, disponible: true },
+            { titulo: 'El arte de la doma clásica', autor: 'Xavier Bouvier', genero: 'Manual', anio: 2010, disponible: false },
+            { titulo: 'El Principito', autor: 'Antoine de Saint-Exupéry', genero: 'Fábula', anio: 1943, disponible: true },
+            { titulo: 'Fahrenheit 451', autor: 'Ray Bradbury', genero: 'Ciencia Ficción', anio: 1953, disponible: true }
+        ];
+
+        let usuarioActivo = null;
+        function iniciarSesion() {
+            const u = document.getElementById("usuario").value;
+            const c = document.getElementById("clave").value;
+            const encontrado = usuarios.find(user => user.usuario === u && user.clave === c);
+
+
+            if (encontrado) {
+
+
+                usuarioActivo = encontrado;
+                document.getElementById("rolUsuario").innerText = encontrado.rol;
+                document.getElementById("nombreUsuario").innerText = encontrado.usuario;
+                document.getElementById("loginSeccion").style.display = "none";
+                document.getElementById("catalogoSeccion").style.display = "block";
+                mostrarLibros(libros);
+            } else {
+                document.getElementById("mensajeLogin").innerText = "Usuario o contraseña incorrectos.❌";
+            }
+        }
+        function cerrarSesion() {
+            usuarioActivo = null;
+            document.getElementById("loginSeccion").style.display = "block";
+            document.getElementById("catalogoSeccion").style.display = "none";
+            document.getElementById("usuario").value = "";
+            document.getElementById("clave").value = "";
+            document.getElementById("mensajeLogin").innerText = "";
+
+        }
+        function mostrarLibros(lista) {
+            const tbody = document.getElementById("tablaLibros");
+            tbody.innerHTML = "";
+            lista.forEach(libro => {
+                const fila = `<tr>
+                    <td><strong>${libro.titulo}</strong></td>
+                    <td><strong>${libro.autor}</strong></td>
+                    <td><strong>${libro.genero}</strong></td>
+                    <td><strong>${libro.anio}</strong></td>
+                    <td><strong>${libro.disponible ? "🟢 Disponible" : "🔴 No Disponible"}</strong></td>
+                </tr>`;
+                tbody.innerHTML += fila;
+            });
+        }
+        function buscarLibros(){
+            const texto = document.getElementById("busqueda").value.toLowerCase();
+            const filtrados = libros.filter(libro => 
+                libro.titulo.toLowerCase().includes(texto) ||
+                libro.autor.toLowerCase().includes(texto) ||
+                libro.genero.toLowerCase().includes(texto)
+            );
+            mostrarLibros(filtrados);
+        }
+
+    </script>
+</body>
+</html>
