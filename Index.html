@@ -18,6 +18,18 @@
         <input type="password" id="clave" placeholder="Contraseña">
         <button onclick="iniciarSesion()">Ingresar</button>
         <p id="mensajeLogin" style="color: red;"></p>
+        <button onclick="mostrarRegistro()">Crear cuenta</button>
+    </div>
+
+    <div class="seccion" id="registroSeccion" style="display: none;">
+        <h2> Registrarse 📝</h2>
+        <input type="text" id = "regUsuario" placeholder="Usuario">
+        <input type="password" id="regClave" placeholder="Contraseña">
+        <input type="password" id="regClaveConfirm" placeholder="Confirmar Contraseña"> 
+        <button onclick="registrarUsuario()">Registrar</button>
+        <br><br>
+        <button onclick="mostrarLogin()">Volver al Login</button>
+        <p id="mensajeRegistro"></p>
     </div>
 
     <!-- Catálogo de Libros -->
@@ -47,10 +59,7 @@
 </div>
     <script>
         //usuarios ficticios
-        const usuarios = [
-            { usuario: 'admin', clave: 'admin123', rol: 'Administrador' },
-            { usuario: 'Juanjosex1313', clave: '123456', rol: 'Usuario' }
-        ];
+        const usuarios = [];
         
         //libros ficticios
         const libros = [
@@ -61,25 +70,63 @@
             { titulo: 'Fahrenheit 451', autor: 'Ray Bradbury', genero: 'Ciencia Ficción', anio: 1953, disponible: true }
         ];
 
-        let usuarioActivo = null;
-        function iniciarSesion() {
+        let usuarioActivo = null; 
+
+//Funcioness para validar contraseña, hashear, generar salt y hashear con salt (no implementadas en el login por simplicidad, pero se pueden usar para mejorar la seguridad en un futuro)
+        function validarContrasena(clave){
+            const minLength = clave.length >= 8;
+            const tieneNumero = /\d/.test(clave);
+            const tieneEspecial = /[!@#$%^&*]/.test(clave);
+            const tieneMayuscula = /[A-Z]/.test(clave);
+
+            return minLength && tieneNumero && tieneEspecial && tieneMayuscula;
+        }
+
+        async function hashContrasena(clave) {
+            const encoder = new TextEncoder();
+            const data = encoder.encode(clave);
+            const hashBuffer = await crypto.subtle.digest('SHA-256', data);
+            const hashArray = Array.from(new Uint8Array(hashBuffer));
+            const hashHex = hashArray.map(b => b.toString(16).padStart(2, '0')).join('');
+            return hashHex;
+            
+        }
+
+        function generarSalt(){
+            const array = new Uint8Array(16);
+            crypto.getRandomValues(array);
+            return Array.from(array).map(b => b.toString(16).padStart(2, '0')).join('');
+        }
+
+        async function hashConSalt(clave, salt){
+            return await hashContrasena(clave + salt);
+        }
+//Funciones para mostrar secciones de login y registro
+        async function iniciarSesion() {
             const u = document.getElementById("usuario").value;
             const c = document.getElementById("clave").value;
-            const encontrado = usuarios.find(user => user.usuario === u && user.clave === c);
 
+            const encontrado = usuarios.find(user => user.usuario === u);
 
-            if (encontrado) {
+            if(!encontrado){
+                document.getElementById("mensajeLogin").innerText = "Usuario o contraseña incorrectos.❌";
+                return;
+            }
 
-
+            const hashIngresado = await hashConSalt(c, encontrado.salt);
+            
+            if (hashIngresado === encontrado.hash) {
                 usuarioActivo = encontrado;
                 document.getElementById("rolUsuario").innerText = encontrado.rol;
                 document.getElementById("nombreUsuario").innerText = encontrado.usuario;
                 document.getElementById("loginSeccion").style.display = "none";
                 document.getElementById("catalogoSeccion").style.display = "block";
+                guardarSesion(encontrado.usuario, encontrado.rol);
                 mostrarLibros(libros);
             } else {
                 document.getElementById("mensajeLogin").innerText = "Usuario o contraseña incorrectos.❌";
             }
+            
         }
         function cerrarSesion() {
             usuarioActivo = null;
@@ -88,7 +135,7 @@
             document.getElementById("usuario").value = "";
             document.getElementById("clave").value = "";
             document.getElementById("mensajeLogin").innerText = "";
-
+            eliminarSesion();
         }
         function mostrarLibros(lista) {
             const tbody = document.getElementById("tablaLibros");
@@ -112,6 +159,59 @@
                 libro.genero.toLowerCase().includes(texto)
             );
             mostrarLibros(filtrados);
+        }
+        //Funciones para regitro de usuarios
+        function mostrarRegistro(){
+            document.getElementById("loginSeccion").style.display = "none";
+            document.getElementById("registroSeccion").style.display = "block";
+        }
+        function mostrarLogin(){
+            document.getElementById("registroSeccion").style.display = "none";
+            document.getElementById("loginSeccion").style.display = "block";
+        }
+        async function registrarUsuario(){
+            const u = document.getElementById("regUsuario").value;
+            const c = document.getElementById("regClave").value;
+            const c2 = document.getElementById("regClaveConfirm").value;
+            const msg = document.getElementById("mensajeRegistro");
+
+            if (usuarios.find(user => user.usuario === u)){
+                msg.style.color="red";
+                msg.innerText = "El usuario ya existe.❌";
+                return;
+            }
+            if (c !== c2){
+                msg.style.color="red";
+                msg.innerText = "Las contraseñas no coinciden.❌";
+                return;
+            }
+            if (!validarContrasena(c)){
+                msg.style.color="red";
+                msg.innerText = "La contraseña debe tener 8 caracteres, mayúscula, número y caracter especial.❌";
+                return;
+            }
+            const salt = generarSalt();
+            const hash = await hashConSalt(c, salt);
+
+            usuarios.push({ usuario: u, hash, salt, rol: 'Usuario' });
+
+            msg.style.color="green";
+            msg.innerText = "Usuario registrado exitosamente.✅";
+        }
+        //guardar usuarios y contraseñas
+        function guardarSesion(usuario, rol){
+            const expiracion = 60 * 60;
+            document.cookie= `usuario=${usuario}; Max-Age=${expiracion}; SameSite=Strict`;
+            document.cookie= `rol=${rol}; Max-Age=${expiracion}; SameSite=Strict`;
+        }
+        function obtenerCookie(nombre){
+            const cookies = document.cookie.split("; ");
+            const cookie = cookies.find(c => c.startsWith(nombre + "="));
+            return cookie ? cookie.split("=")[1] : null;
+        }
+        function eliminarSesion(){
+            document.cookie = "usuario=; Max-Age=0; SameSite=Strict";
+            document.cookie = "rol=; Max-Age=0; SameSite=Strict";
         }
 
     </script>
